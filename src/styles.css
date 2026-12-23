@@ -1,0 +1,9 @@
+:root { --paper: #f7f9fa; --ink: #1c2b36; --muted: #52646f; --pipe: #a8481c; --line: #d5dee3; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.5 'Golos Text', system-ui, sans-serif; }
+main { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem; }
+h1 { margin: 0.25rem 0; font-size: 2rem; line-height: 1.2; }
+section { margin-top: 2rem; padding-top: 1.5rem; border-top: 2px solid var(--line); }
+.total { margin: 0; font-size: 2.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.button { display: inline-block; margin-top: 0.5rem; padding: 0.75rem 1.25rem; border-radius: 6px; background: var(--pipe); color: #fff; font-weight: 600; text-decoration: none; }
+.button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.note { color: var(--muted); font-size: 0.875rem; }
