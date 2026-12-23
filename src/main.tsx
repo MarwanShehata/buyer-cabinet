@@ -16,7 +16,7 @@ const UNPRICED = {
 };
 
 const STAGE_STATUS = { done: 'пройден', current: 'сейчас', next: 'впереди' };
-const DEMO_NAMES: Record<DemoState, string> = { matching: 'Подбор', decision: 'Нужно решение', invoicing: 'Готовим счёт' };
+const DEMO_NAMES: Record<DemoState, string> = { matching: 'Подбор', decision: 'Нужно решение', invoicing: 'Готовим счёт', payable: 'Счёт готов', paid: 'Оплачен' };
 
 function ItemRow({ item }: { item: Item }) {
   return (
@@ -84,6 +84,12 @@ function App() {
             Попросить поискать ещё
           </button>
           <p className="note">Демо: ваш выбор никуда не отправляется.</p>
+        </div>
+      )}
+      {state === 'payable' && (
+        <div>
+          <button className="button" onClick={() => go('paid')}>Оплатить (демо)</button>
+          <p className="note">Демо: реальной оплаты нет, деньги не списываются.</p>
         </div>
       )}
       {notice && <p role="status">{notice}</p>}
