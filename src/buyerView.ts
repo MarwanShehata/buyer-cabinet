@@ -1,33 +1,35 @@
-import type order from './data/order.json';
+import type { Order } from './types';
 
-export type Order = typeof order;
+// T3 and T4 add the other states here.
+const STATES = ['matching'] as const;
+export type DemoState = (typeof STATES)[number];
 
-// T1 knows only the real current state. T3 and T4 add the others here.
-export type DemoState = 'matching';
-
-export interface BuyerView {
-  headline: string;
-  action: string;
-  totalLabel: string;
-  total: string;
-  invoice: { label: string; href: string; filename: string };
+/** Reads ?state= and falls back to the real current state. */
+export function readState(search: string): DemoState {
+  const value = new URLSearchParams(search).get('state');
+  return STATES.find((s) => s === value) ?? 'matching';
 }
 
-const rubles = new Intl.NumberFormat('ru-RU', {
-  style: 'currency',
-  currency: 'RUB',
-  maximumFractionDigits: 0,
-});
+export function money(kopecks: number): string {
+  const digits = kopecks % 100 ? 2 : 0;
+  return new Intl.NumberFormat('ru-RU', {
+    style: 'currency', currency: 'RUB', minimumFractionDigits: digits, maximumFractionDigits: digits,
+  }).format(kopecks / 100);
+}
 
 /** The single place that decides what the buyer is told. */
-export function getBuyerView(o: Order, state: DemoState): BuyerView {
+export function getBuyerView(o: Order, state: DemoState) {
   switch (state) {
-    case 'matching':
+    case 'matching': {
+      const pending = o.totalCount - o.processedCount;
       return {
         headline: 'Подбираем товары',
         action: 'От вас сейчас ничего не требуется.',
+        total: money(o.totalKopecks),
         totalLabel: `Предварительный итог: ${o.processedCount} из ${o.totalCount} позиций. Сумма может измениться.`,
-        total: rubles.format(o.totalKopecks / 100),
+        paymentBadge: 'Оплата пока недоступна',
+        progress: `${o.processedCount} из ${o.totalCount} подобрано, ${pending} ожидает`,
+        pendingText: 'Ожидает подбора. Цену и срок сообщим после подбора.',
         invoice: {
           label: 'Скачать предварительный счёт (PDF)',
           // order.invoice.url starts with "/", which would skip the Pages base path.
@@ -35,5 +37,6 @@ export function getBuyerView(o: Order, state: DemoState): BuyerView {
           filename: o.invoice.filename,
         },
       };
+    }
   }
 }
