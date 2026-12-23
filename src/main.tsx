@@ -20,7 +20,7 @@ const DEMO_NAMES: Record<DemoState, string> = { matching: 'Подбор', decisi
 
 function ItemRow({ item }: { item: Item }) {
   return (
-    <li className={item.status}>
+    <li className={`item ${item.status}`}>
       <p className="client">{item.id}. Вы заказали: {item.clientName}</p>
       {item.status === 'matched' ? (
         <>
@@ -71,7 +71,8 @@ function App() {
           <button key={s} aria-pressed={s === state} onClick={() => go(s)}>{DEMO_NAMES[s]}</button>
         ))}
       </nav>
-      <p>Заявка №{order.number}</p>
+      <header>
+      <p className="number">Заявка №{order.number}</p>
       <h1>{view.headline}</h1>
       <p>{view.action}</p>
       {view.callout && (
@@ -100,13 +101,15 @@ function App() {
           </li>
         ))}
       </ol>
-      <p>{view.next}</p>
-      <section>
+      <p className="next">{view.next}</p>
+      </header>
+      <div className="body">
+      <section className="summary">
         <p className="total">{view.total}</p>
         <p className="badge">{view.paymentBadge}</p>
         <p>{view.totalLabel}</p>
       </section>
-      <section>
+      <section className="lines">
         <h2>Позиции заявки</h2>
         <p>{view.progress}</p>
         <ol>{view.items.map((i) => <ItemRow key={i.id} item={i} />)}</ol>
@@ -117,11 +120,12 @@ function App() {
           {invoice.isTraining && <p className="note">{invoice.note}</p>}
         </div>
       </section>
-      <section>
+      <section className="payer">
         <h2>Плательщик</h2>
         <p>{payer.name}<br />ИНН {payer.inn}, КПП {payer.kpp}<br />{payer.address}<br />{payer.email}</p>
         {payer.isFictional && <p className="note">{payer.note}</p>}
       </section>
+      </div>
     </main>
   );
 }
