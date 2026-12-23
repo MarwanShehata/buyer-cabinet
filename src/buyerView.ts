@@ -42,12 +42,14 @@ const resolvePending = (items: Item[], status: 'notFound' | 'dropped'): Item[] =
   items.map((i) => (i.status === 'pending' ? { ...i, status } : i));
 
 /** Lines ship at different times, so name every window instead of only one. */
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
 function shippingWindows(items: Item[]): string {
   const windows = [...new Set(items.flatMap((i) =>
     i.status === 'matched' && i.shippingEta ? [i.shippingEta.replace(' после оплаты', '').replace('-', '–')] : []))];
   if (windows.length === 0) return 'срок уточняется';
-  const text = windows.length === 1 ? windows[0] : `часть позиций ${windows.join(', часть ')}`;
-  return `${text} после оплаты`;
+  if (windows.length === 1) return `${windows[0]} после оплаты`;
+  return `часть позиций отгружается через ${windows[0]}, часть через ${windows.slice(1).join(', ')} после оплаты`;
 }
 
 /** The single place that decides what the buyer is told. */
@@ -74,7 +76,7 @@ export function getBuyerView(o: Order, state: DemoState): BuyerView {
   const settled = {
     ...preliminary,
     items: resolvePending(o.items, 'dropped'),
-    totalLabel: `Окончательный итог: ${o.processedCount} позиций, позиция ${open} исключена по вашему решению.`,
+    totalLabel: `Окончательный итог: ${o.processedCount} позиций (позиция ${open} исключена по вашему решению).`,
     progress: `${found} исключена`,
   };
   const finalInvoice = {
@@ -124,7 +126,7 @@ export function getBuyerView(o: Order, state: DemoState): BuyerView {
         headline: 'Счёт готов',
         action: 'Окончательный счёт выставлен.',
         callout: 'оплатите окончательный счёт.',
-        next: `Дальше: отгрузка, ${shippingWindows(o.items)}.`,
+        next: `Дальше: отгрузка. ${cap(shippingWindows(o.items))}.`,
         stages: stages(3),
         paymentBadge: 'Ожидает оплаты',
         invoice: finalInvoice,
@@ -134,7 +136,7 @@ export function getBuyerView(o: Order, state: DemoState): BuyerView {
         ...settled,
         headline: 'Оплачен, готовим отгрузку',
         action: 'От вас ничего не требуется. Это демо-оплата: деньги не списывались.',
-        next: `Отгрузка: ${shippingWindows(o.items)}. Срок по каждой позиции указан ниже.`,
+        next: `${cap(shippingWindows(o.items))}. Срок по каждой позиции указан ниже.`,
         stages: stages(4),
         paymentBadge: 'Оплачен',
         invoice: finalInvoice,
