@@ -1,8 +1,23 @@
-import type { Order } from './types';
+import type { Item, Order } from './types';
 
-// T3 and T4 add the other states here.
-const STATES = ['matching'] as const;
+// T4 adds the payment states here.
+export const STATES = ['matching', 'decision', 'invoicing'] as const;
 export type DemoState = (typeof STATES)[number];
+
+export interface Stage { name: string; status: 'done' | 'current' | 'next' }
+
+export interface BuyerView {
+  headline: string;
+  action: string;
+  next: string;
+  stages: Stage[];
+  items: Item[];
+  total: string;
+  totalLabel: string;
+  paymentBadge: string;
+  progress: string;
+  invoice: { label: string; href: string; filename: string; note: string | null };
+}
 
 /** Reads ?state= and falls back to the real current state. */
 export function readState(search: string): DemoState {
@@ -17,26 +32,67 @@ export function money(kopecks: number): string {
   }).format(kopecks / 100);
 }
 
+const STAGE_NAMES = ['Заявка получена', 'Подбор товаров', 'Счёт', 'Оплата', 'Отгрузка'];
+const stages = (current: number): Stage[] =>
+  STAGE_NAMES.map((name, i) => ({ name, status: i < current ? 'done' : i === current ? 'current' : 'next' }));
+
+/** Turns the line still waiting in the data into what this state says about it. */
+const resolvePending = (items: Item[], status: 'notFound' | 'dropped'): Item[] =>
+  items.map((i) => (i.status === 'pending' ? { ...i, status } : i));
+
 /** The single place that decides what the buyer is told. */
-export function getBuyerView(o: Order, state: DemoState) {
+export function getBuyerView(o: Order, state: DemoState): BuyerView {
+  const rest = o.totalCount - o.processedCount;
+  const counted = `${o.processedCount} из ${o.totalCount} позиций`;
+  const preliminary = {
+    total: money(o.totalKopecks),
+    totalLabel: `Предварительный итог: ${counted}. Сумма может измениться.`,
+    paymentBadge: 'Оплата пока недоступна',
+    invoice: {
+      label: 'Скачать предварительный счёт (PDF)',
+      // order.invoice.url starts with "/", which would skip the Pages base path.
+      href: import.meta.env.BASE_URL + o.invoice.url.slice(1),
+      filename: o.invoice.filename,
+      note: null,
+    },
+  };
+  const found = `${o.processedCount} из ${o.totalCount} подобрано, ${rest}`;
+
   switch (state) {
-    case 'matching': {
-      const pending = o.totalCount - o.processedCount;
+    case 'matching':
       return {
+        ...preliminary,
         headline: 'Подбираем товары',
         action: 'От вас сейчас ничего не требуется.',
-        total: money(o.totalKopecks),
-        totalLabel: `Предварительный итог: ${o.processedCount} из ${o.totalCount} позиций. Сумма может измениться.`,
-        paymentBadge: 'Оплата пока недоступна',
-        progress: `${o.processedCount} из ${o.totalCount} подобрано, ${pending} ожидает`,
-        pendingText: 'Ожидает подбора. Цену и срок сообщим после подбора.',
+        next: 'Дальше: окончательный счёт, когда по всем позициям будет ответ.',
+        stages: stages(1),
+        items: o.items,
+        progress: `${found} ожидает`,
+      };
+    case 'decision':
+      return {
+        ...preliminary,
+        headline: 'Нужно ваше решение',
+        action: `Не нашли: ${o.items.filter((i) => i.status === 'pending').map((i) => `${i.clientName}, ${i.quantity} ${i.unit}`).join('; ')}. Выберите, продолжать ли без этой позиции.`,
+        next: 'Дальше: если продолжить без позиции, подготовим окончательный счёт.',
+        stages: stages(1),
+        items: resolvePending(o.items, 'notFound'),
+        progress: `${found} не найдена`,
+      };
+    case 'invoicing':
+      return {
+        ...preliminary,
+        headline: 'Готовим счёт',
+        action: 'От вас ничего не требуется. Обычно это занимает несколько минут.',
+        next: 'Дальше: оплата по окончательному счёту.',
+        stages: stages(2),
+        items: resolvePending(o.items, 'dropped'),
+        totalLabel: `Окончательный итог: ${counted}, одна исключена по вашему решению.`,
+        progress: `${found} исключена`,
         invoice: {
-          label: 'Скачать предварительный счёт (PDF)',
-          // order.invoice.url starts with "/", which would skip the Pages base path.
-          href: import.meta.env.BASE_URL + o.invoice.url.slice(1),
-          filename: o.invoice.filename,
+          ...preliminary.invoice,
+          note: `Предварительный счёт: в нём ${counted}, позиция 10 ещё указана как ожидающая подбора. Окончательный счёт будет без неё.`,
         },
       };
-    }
   }
 }

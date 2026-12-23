@@ -7,12 +7,16 @@ export interface PendingItem extends BaseItem {
   status: 'pending'; supplierName: null; supplierSku: null;
   unitPriceKopecks: null; lineTotalKopecks: null; shippingEta: null;
 }
-export type Item = MatchedItem | PendingItem;
+/** A line with no offer that is not waiting for one. */
+export interface UnpricedItem extends Omit<PendingItem, 'status'> {
+  status: 'notFound' | 'dropped';
+}
+export type Item = MatchedItem | PendingItem | UnpricedItem;
 
 export interface Order {
   number: string; processedCount: number; totalCount: number; totalKopecks: number;
   payer: { name: string; inn: string; kpp: string; address: string; email: string; isFictional: boolean; note: string };
-  invoice: { url: string; filename: string; isTraining: boolean; note: string };
+  invoice: { number: string; url: string; filename: string; isTraining: boolean; note: string };
   items: Item[];
 }
 
@@ -31,7 +35,8 @@ export function assertOrder(data: unknown): asserts data is Order {
       sum += i.lineTotalKopecks;
       matched += 1;
     } else {
-      check(i.status === 'pending' && i.unitPriceKopecks === null && i.lineTotalKopecks === null, `line ${i.id}`);
+      const known = i.status === 'pending' || i.status === 'notFound' || i.status === 'dropped';
+      check(known && i.unitPriceKopecks === null && i.lineTotalKopecks === null, `line ${i.id}`);
     }
   }
   check(sum === o.totalKopecks, 'total does not equal the sum of lines');

@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import data from './data/order.json';
-import { getBuyerView, money, readState } from './buyerView';
+import { getBuyerView, money, readState, STATES, type DemoState } from './buyerView';
 import { assertOrder, type Item } from './types';
 import './styles.css';
 
@@ -8,7 +9,16 @@ const raw: unknown = data;
 assertOrder(raw);
 const order = raw;
 
-function ItemRow({ item, pendingText }: { item: Item; pendingText: string }) {
+const UNPRICED = {
+  pending: 'Ожидает подбора. Цену и срок сообщим после подбора.',
+  notFound: 'Не нашли подходящий товар.',
+  dropped: 'Исключена по вашему решению. В счёт и итог не входит.',
+};
+
+const STAGE_STATUS = { done: 'пройден', current: 'сейчас', next: 'впереди' };
+const DEMO_NAMES: Record<DemoState, string> = { matching: 'Подбор', decision: 'Нужно решение', invoicing: 'Готовим счёт' };
+
+function ItemRow({ item }: { item: Item }) {
   return (
     <li className={item.status}>
       <p className="client">{item.id}. Вы заказали: {item.clientName}</p>
@@ -24,8 +34,8 @@ function ItemRow({ item, pendingText }: { item: Item; pendingText: string }) {
         </>
       ) : (
         <>
-          <p className="sum"><span>{item.quantity} {item.unit}</span><strong aria-label="Цена пока неизвестна">—</strong></p>
-          <p>{pendingText}</p>
+          <p className="sum"><span>{item.quantity} {item.unit}</span><strong><span aria-hidden="true">—</span><span className="hidden">цена пока неизвестна</span></strong></p>
+          <p>{UNPRICED[item.status]}</p>
         </>
       )}
     </li>
@@ -33,13 +43,55 @@ function ItemRow({ item, pendingText }: { item: Item; pendingText: string }) {
 }
 
 function App() {
-  const view = getBuyerView(order, readState(window.location.search));
+  const [state, setState] = useState(() => readState(window.location.search));
+  const [notice, setNotice] = useState('');
+  const view = getBuyerView(order, state);
+
+  useEffect(() => {
+    const sync = () => {
+      setState(readState(window.location.search));
+      setNotice('');
+    };
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+
+  function go(next: DemoState, message = '') {
+    if (next !== state) window.history.pushState(null, '', `?state=${next}`);
+    setState(next);
+    setNotice(message);
+  }
+
   const { payer, invoice } = order;
   return (
     <main>
+      <nav aria-label="Демо: состояние заявки">
+        <span className="note">Демо, состояние заявки:</span>
+        {STATES.map((s) => (
+          <button key={s} aria-pressed={s === state} onClick={() => go(s)}>{DEMO_NAMES[s]}</button>
+        ))}
+      </nav>
       <p>Заявка №{order.number}</p>
       <h1>{view.headline}</h1>
       <p>{view.action}</p>
+      {state === 'decision' && (
+        <div>
+          <button className="button" onClick={() => go('invoicing')}>Продолжить без этой позиции</button>
+          <button onClick={() => go('matching', 'Демо: сообщение менеджеру не отправляется. Возврат к подбору показан условно.')}>
+            Попросить поискать ещё
+          </button>
+          <p className="note">Демо: ваш выбор никуда не отправляется.</p>
+        </div>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      <ol className="stages">
+        {view.stages.map((s) => (
+          <li key={s.name} className={s.status} aria-current={s.status === 'current' ? 'step' : undefined}>
+            {s.name} <small>{STAGE_STATUS[s.status]}</small>
+          </li>
+        ))}
+      </ol>
+      <p>{view.next}</p>
       <section>
         <p className="total">{view.total}</p>
         <p className="badge">{view.paymentBadge}</p>
@@ -48,8 +100,10 @@ function App() {
       <section>
         <h2>Позиции заявки</h2>
         <p>{view.progress}</p>
-        <ol>{order.items.map((i) => <ItemRow key={i.id} item={i} pendingText={view.pendingText} />)}</ol>
+        <ol>{view.items.map((i) => <ItemRow key={i.id} item={i} />)}</ol>
         <a className="button" href={view.invoice.href} download={view.invoice.filename}>{view.invoice.label}</a>
+        <p>Счёт {invoice.number}</p>
+        {view.invoice.note && <p>{view.invoice.note}</p>}
         {invoice.isTraining && <p className="note">{invoice.note}</p>}
       </section>
       <section>
