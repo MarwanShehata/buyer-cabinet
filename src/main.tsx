@@ -74,6 +74,9 @@ function App() {
       <p>Заявка №{order.number}</p>
       <h1>{view.headline}</h1>
       <p>{view.action}</p>
+      {view.callout && (
+        <p className="callout"><strong>Требуется ваше действие:</strong> {view.callout}</p>
+      )}
       {state === 'decision' && (
         <div>
           <button className="button" onClick={() => go('invoicing')}>Продолжить без этой позиции</button>
@@ -101,10 +104,12 @@ function App() {
         <h2>Позиции заявки</h2>
         <p>{view.progress}</p>
         <ol>{view.items.map((i) => <ItemRow key={i.id} item={i} />)}</ol>
-        <a className="button" href={view.invoice.href} download={view.invoice.filename}>{view.invoice.label}</a>
-        <p>Счёт {invoice.number}</p>
-        {view.invoice.note && <p>{view.invoice.note}</p>}
-        {invoice.isTraining && <p className="note">{invoice.note}</p>}
+        <div>
+          <a className="button" href={view.invoice.href} download={view.invoice.filename}>{view.invoice.label}</a>
+          <p className="note">Счёт {invoice.number}</p>
+          {view.invoice.note && <p className="note">{view.invoice.note}</p>}
+          {invoice.isTraining && <p className="note">{invoice.note}</p>}
+        </div>
       </section>
       <section>
         <h2>Плательщик</h2>

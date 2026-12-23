@@ -9,6 +9,8 @@ export interface Stage { name: string; status: 'done' | 'current' | 'next' }
 export interface BuyerView {
   headline: string;
   action: string;
+  /** Set only when the buyer has to do something. */
+  callout: string | null;
   next: string;
   stages: Stage[];
   items: Item[];
@@ -44,7 +46,9 @@ const resolvePending = (items: Item[], status: 'notFound' | 'dropped'): Item[] =
 export function getBuyerView(o: Order, state: DemoState): BuyerView {
   const rest = o.totalCount - o.processedCount;
   const counted = `${o.processedCount} из ${o.totalCount} позиций`;
+  const open = o.items.filter((i) => i.status === 'pending').map((i) => i.id).join(', ');
   const preliminary = {
+    callout: null,
     total: money(o.totalKopecks),
     totalLabel: `Предварительный итог: ${counted}. Сумма может измениться.`,
     paymentBadge: 'Оплата пока недоступна',
@@ -73,6 +77,7 @@ export function getBuyerView(o: Order, state: DemoState): BuyerView {
       return {
         ...preliminary,
         headline: 'Нужно ваше решение',
+        callout: `подтвердите, убрать ли позицию ${open} из заявки.`,
         action: `Не нашли: ${o.items.filter((i) => i.status === 'pending').map((i) => `${i.clientName}, ${i.quantity} ${i.unit}`).join('; ')}. Выберите, продолжать ли без этой позиции.`,
         next: 'Дальше: если продолжить без позиции, подготовим окончательный счёт.',
         stages: stages(1),
@@ -87,7 +92,7 @@ export function getBuyerView(o: Order, state: DemoState): BuyerView {
         next: 'Дальше: оплата по окончательному счёту.',
         stages: stages(2),
         items: resolvePending(o.items, 'dropped'),
-        totalLabel: `Окончательный итог: ${counted}, одна исключена по вашему решению.`,
+        totalLabel: `Окончательный итог: ${o.processedCount} позиций, позиция ${open} исключена по вашему решению.`,
         progress: `${found} исключена`,
         invoice: {
           ...preliminary.invoice,
